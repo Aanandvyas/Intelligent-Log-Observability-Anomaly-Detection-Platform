@@ -1,0 +1,93 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Intelligent Log Observability & Anomaly Detection Platform
+# docker-compose.yml
+#
+# Services:
+#   redis      — Redis 7 (persistence enabled via AOF)
+#   generator  — Synthetic log generator (configurable scenario)
+#   ingestion  — Pre-ingestion firewall + Redis Stream writer
+#
+# Future services (added in later weeks):
+#   processor  — Drain3 template extraction + feature builder
+#   detection  — Statistical baselines + Isolation Forest
+#   semantic   — MiniLM embedding engine
+#   api        — FastAPI backend
+#   dashboard  — React frontend
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ─────────────────────────────
+  # Redis 7 (Queue + Cache)
+  # ─────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: observability-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+    networks:
+      - observability-net
+
+  # ─────────────────────────────
+  # Synthetic Log Generator
+  # ─────────────────────────────
+  generator:
+    build:
+      context: .
+      dockerfile: generator/Dockerfile
+    container_name: observability-generator
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      STREAM_RAW_LOGS: logs:raw
+      GENERATOR_SCENARIO: ${GENERATOR_SCENARIO:-normal}
+      GENERATOR_RATE: ${GENERATOR_RATE:-5}
+      GENERATOR_DURATION: ${GENERATOR_DURATION:-0}
+    depends_on:
+      - redis
+    networks:
+      - observability-net
+
+  # ─────────────────────────────
+  # Ingestion Service (Firewall + Stream Writer)
+  # ─────────────────────────────
+  ingestion:
+    build:
+      context: .
+      dockerfile: ingestion/Dockerfile
+    container_name: observability-ingestion
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      STREAM_RAW_LOGS: logs:raw
+      DEDUP_TTL_SECONDS: ${DEDUP_TTL_SECONDS:-60}
+    depends_on:
+      - redis
+      - generator
+    networks:
+      - observability-net
+
+# ─────────────────────────────
+# Volumes
+# ─────────────────────────────
+volumes:
+  redis_data:
+    driver: local
+
+# ─────────────────────────────
+# Network
+# ─────────────────────────────
+networks:
+  observability-net:
+    driver: bridge
