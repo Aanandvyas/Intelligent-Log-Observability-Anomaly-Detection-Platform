@@ -2,9 +2,10 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install only the slim service-specific dependencies
+# (avoids downloading sentence-transformers/PyTorch which causes pip timeout)
+COPY generator/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir --timeout 120 -r requirements.txt
 
 # Copy source
 COPY shared/ ./shared/

@@ -1,0 +1,5 @@
+# Generator service — minimal dependencies only
+# (no ML/embedding libraries needed here)
+
+redis>=5.0.0
+python-dotenv>=1.0.0

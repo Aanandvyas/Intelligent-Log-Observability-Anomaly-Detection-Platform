@@ -1,0 +1,5 @@
+# Ingestion service — minimal dependencies only
+# (pre-ingestion firewall + Redis Stream writer; no ML needed here)
+
+redis>=5.0.0
+python-dotenv>=1.0.0
